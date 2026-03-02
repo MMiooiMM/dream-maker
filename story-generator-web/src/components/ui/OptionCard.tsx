@@ -23,6 +23,7 @@ export default function OptionCard({
     <button
       onClick={onClick}
       disabled={disabled}
+      aria-pressed={selected}
       className={cn(
         'flex flex-col items-center gap-2 p-4 rounded-lg border-2 transition-all text-center',
         selected

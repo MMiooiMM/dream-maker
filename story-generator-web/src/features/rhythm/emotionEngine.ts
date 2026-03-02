@@ -143,27 +143,3 @@ export function detectWarnings(chapters: Chapter[]): RhythmWarning[] {
   return warnings
 }
 
-/** Calculate misunderstanding duration spans */
-export function getMisunderstandingSpans(chapters: Chapter[]): { start: number; end: number }[] {
-  const spans: { start: number; end: number }[] = []
-  let misStart: number | null = null
-
-  for (let i = 0; i < chapters.length; i++) {
-    const hasMis = chapters[i].events.some(e => e.blockId.startsWith('mis-'))
-    const hasTruth = chapters[i].events.some(e => e.blockId.startsWith('truth-'))
-
-    if (hasMis && misStart === null) {
-      misStart = i + 1
-    }
-    if (hasTruth && misStart !== null) {
-      spans.push({ start: misStart, end: i + 1 })
-      misStart = null
-    }
-  }
-
-  if (misStart !== null) {
-    spans.push({ start: misStart, end: chapters.length })
-  }
-
-  return spans
-}

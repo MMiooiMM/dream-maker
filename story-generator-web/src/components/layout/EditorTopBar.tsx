@@ -34,6 +34,7 @@ export default function EditorTopBar({ onBack }: EditorTopBarProps) {
           value={story.title}
           onChange={e => updateTitle(e.target.value)}
           placeholder="故事標題（可選）"
+          aria-label="故事標題"
           className="bg-transparent border-none outline-none text-sm font-medium w-full sm:flex-1 placeholder:text-muted-foreground order-3 sm:order-none"
         />
       ) : (

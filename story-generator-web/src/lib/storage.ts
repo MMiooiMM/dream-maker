@@ -56,7 +56,7 @@ export async function duplicateStory(id: string, newId: string): Promise<StoryCo
     const original = await db.stories.get(id)
     if (!original) return undefined
     const copy: StoryConfig = {
-      ...original,
+      ...structuredClone(original),
       id: newId,
       title: `${original.title} (副本)`,
       createdAt: new Date().toISOString(),

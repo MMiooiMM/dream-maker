@@ -44,6 +44,10 @@ export default function SliderInput({
           step={step}
           value={value}
           onChange={e => onChange(Number(e.target.value))}
+          aria-label={label}
+          aria-valuemin={min}
+          aria-valuemax={max}
+          aria-valuenow={value}
           className="w-full h-2 bg-muted rounded-full appearance-none cursor-pointer accent-primary"
         />
         {rightLabel && (
