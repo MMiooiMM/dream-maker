@@ -37,15 +37,15 @@ npm run build
 ```
 src/
 ├── components/          # UI 組件
-│   ├── ui/             # 基礎組件（OptionCard, SliderInput, TagSelector 等）
+│   ├── ui/             # 基礎組件（OptionCard, SliderInput, TagSelector, ToggleSwitch 等）
 │   ├── layout/         # 佈局（TopBar, Sidebar）
 │   ├── story-config/   # 故事設定面板（模板、世界觀、基調、匯出）
-│   ├── character/      # 角色設定面板
+│   ├── character/      # 角色設定面板（主角卡、配角卡、總面板）
 │   ├── chapter/        # 章節編排（地圖、區塊庫、編輯器）
 │   └── dashboard/      # 節奏儀表板（情緒曲線、警告）
 ├── data/               # 靜態資料（模板定義、事件區塊庫）
 ├── features/           # 功能模組（自動排版、情緒引擎、匯出工具）
-├── lib/                # 工具庫（cn、storage）
+├── lib/                # 工具庫（cn、storage、countEventCategories）
 ├── pages/              # 頁面組件（首頁、專案列表、編輯器）
 ├── stores/             # Zustand 狀態管理
 └── types/              # TypeScript 類型定義

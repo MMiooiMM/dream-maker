@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils'
+import { cn, countEventCategories } from '@/lib/utils'
 import type { Chapter } from '@/types'
 import { CHAPTER_POSITION_LABELS } from '@/data/templates'
 import { BLOCK_CATEGORY_LABELS } from '@/data/blocks'
@@ -18,17 +18,7 @@ export default function ChapterCard({ chapter, isSelected, onClick }: ChapterCar
   const posLabel = CHAPTER_POSITION_LABELS[chapter.position] ?? chapter.position
   const eventCount = chapter.events.length
 
-  const categoryCounts = chapter.events.reduce((acc, ev) => {
-    const parts = ev.blockId.split('-')
-    const prefix = parts[0]
-    const categoryMap: Record<string, string> = {
-      rel: 'relationship', mis: 'misunderstanding', ple: 'pleasure',
-      pain: 'pain', truth: 'truth', obs: 'obstacle', hook: 'hook',
-    }
-    const cat = categoryMap[prefix] ?? 'relationship'
-    acc[cat] = (acc[cat] ?? 0) + 1
-    return acc
-  }, {} as Record<string, number>)
+  const categoryCounts = countEventCategories(chapter.events)
 
   return (
     <div

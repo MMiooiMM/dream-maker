@@ -1,10 +1,10 @@
 import { useStoryStore } from '@/stores/storyStore'
 import { generateOutline, generateJSON, downloadFile } from '@/features/chapters/exportUtils'
 import { useState, useRef, useCallback } from 'react'
-import html2canvas from 'html2canvas'
 import EmotionCurve from '@/components/dashboard/EmotionCurve'
 import { CHAPTER_POSITION_LABELS } from '@/data/templates'
 import { BLOCK_CATEGORY_LABELS } from '@/data/blocks'
+import { countEventCategories } from '@/lib/utils'
 
 export default function ExportPanel() {
   const story = useStoryStore(s => s.story)
@@ -46,6 +46,7 @@ export default function ExportPanel() {
     if (!captureRef.current || !story) return
     setIsCapturing(true)
     try {
+      const { default: html2canvas } = await import('html2canvas')
       const canvas = await html2canvas(captureRef.current, {
         backgroundColor: '#ffffff',
         scale: 2,
@@ -120,13 +121,7 @@ export default function ExportPanel() {
           {story.chapters.map(ch => {
             const posLabel = CHAPTER_POSITION_LABELS[ch.position] ?? ch.position
             const evCount = ch.events.length
-            const catCounts = ch.events.reduce((acc, ev) => {
-              const prefix = ev.blockId.split('-')[0]
-              const categoryMap: Record<string, string> = { rel: 'relationship', mis: 'misunderstanding', ple: 'pleasure', pain: 'pain', truth: 'truth', obs: 'obstacle', hook: 'hook' }
-              const cat = categoryMap[prefix] ?? 'relationship'
-              acc[cat] = (acc[cat] ?? 0) + 1
-              return acc
-            }, {} as Record<string, number>)
+            const catCounts = countEventCategories(ch.events)
             return (
               <div key={ch.index} className="border border-border rounded-md p-2 text-center text-xs">
                 <div className="font-bold text-primary">第{ch.index}章</div>

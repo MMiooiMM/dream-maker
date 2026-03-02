@@ -9,6 +9,7 @@ import {
   type DragStartEvent,
   type DragEndEvent,
 } from '@dnd-kit/core'
+import { cn } from '@/lib/utils'
 import { useStoryStore } from '@/stores/storyStore'
 import { useUIStore } from '@/stores/uiStore'
 import ChapterCard from './ChapterCard'
@@ -35,7 +36,7 @@ export default function ChapterPanel() {
   const addEvent = useStoryStore(s => s.addEventToChapter)
   const setChapters = useStoryStore(s => s.setChapters)
   const resizeChapters = useStoryStore(s => s.resizeChapters)
-  const updateMetrics = useStoryStore(s => s.updateChapterMetrics)
+
   const selectedIdx = useUIStore(s => s.selectedChapterIndex)
   const setSelected = useUIStore(s => s.setSelectedChapter)
   const setWarnings = useUIStore(s => s.setWarnings)
@@ -60,10 +61,13 @@ export default function ChapterPanel() {
     if (!story) return
     const w = detectWarnings(story.chapters)
     setWarnings(w)
-    metrics.forEach((m, i) => {
-      updateMetrics(i + 1, m)
-    })
-  }, [metrics, setWarnings, story, updateMetrics])
+    const updatedChapters = story.chapters.map((ch, i) => ({
+      ...ch,
+      metrics: metrics[i] ?? ch.metrics,
+    }))
+    const hasChanges = updatedChapters.some((ch, i) => ch.metrics !== story.chapters[i].metrics)
+    if (hasChanges) setChapters(updatedChapters)
+  }, [metrics, setWarnings, story, setChapters])
 
   if (!story) return null
 
@@ -239,7 +243,7 @@ export default function ChapterPanel() {
                 ))}
               </div>
 
-              <MemoizedEmotionCurve chapters={story.chapters} />
+              <MemoizedEmotionCurve chapters={story.chapters} metrics={metrics} />
               <WarningList />
             </div>
           </div>
@@ -270,12 +274,12 @@ export default function ChapterPanel() {
                   </div>
                 ))}
               </div>
-              <MemoizedEmotionCurve chapters={story.chapters} />
+              <MemoizedEmotionCurve chapters={story.chapters} metrics={metrics} />
               <WarningList />
             </div>
           )}
 
-          {mobileTab === 'library' && (
+          {mobileTab === 'library'&& (
             <div className="h-full flex flex-col">
               <div className="px-3 py-2 border-b border-border text-xs text-muted-foreground">
                 {selectedIdx ? `目前章節：第 ${selectedIdx} 章，點選事件可直接加入` : '請先到章節地圖選擇要編輯的章節'}
@@ -308,6 +312,3 @@ export default function ChapterPanel() {
   )
 }
 
-function cn(...classes: (string | boolean | undefined)[]) {
-  return classes.filter(Boolean).join(' ')
-}

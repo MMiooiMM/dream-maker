@@ -114,9 +114,8 @@ export interface StoryStore {
   markSaved: () => void
 }
 
-let storyIdCounter = 0
 function generateStoryId(): string {
-  return `story-${Date.now()}-${++storyIdCounter}`
+  return `story-${crypto.randomUUID()}`
 }
 
 export const useStoryStore = create<StoryStore>((set) => ({

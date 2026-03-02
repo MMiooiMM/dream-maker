@@ -21,7 +21,7 @@ interface EditorSidebarProps {
 export default function EditorSidebar({ mobileOpen = false, onNavigate }: EditorSidebarProps) {
   const activeTab = useUIStore(s => s.activeTab)
   const setActiveTab = useUIStore(s => s.setActiveTab)
-  const story = useStoryStore(s => s.story)
+  const hasStory = useStoryStore(s => !!s.story)
   const [collapsed, setCollapsed] = useState(false)
 
   return (
@@ -52,7 +52,7 @@ export default function EditorSidebar({ mobileOpen = false, onNavigate }: Editor
       </div>
       {TABS.map((tab, index) => {
         const isActive = activeTab === tab.id
-        const isDisabled = !story && tab.id !== 'template'
+        const isDisabled = !hasStory && tab.id !== 'template'
         return (
           <button
             key={tab.id}

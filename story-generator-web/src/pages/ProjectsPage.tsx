@@ -6,16 +6,17 @@ import type { StoryConfig } from '@/types'
 export default function ProjectsPage() {
   const navigate = useNavigate()
   const [stories, setStories] = useState<StoryConfig[]>([])
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
 
   useEffect(() => {
     listStories().then(setStories).catch(err => console.error('Failed to load stories:', err))
   }, [])
 
   const handleDelete = async (id: string) => {
-    if (!confirm('確定要刪除此故事嗎？')) return
     try {
       await deleteStory(id)
       setStories(prev => prev.filter(s => s.id !== id))
+      setDeleteConfirmId(null)
     } catch (err) {
       console.error('Failed to delete story:', err)
     }
@@ -74,24 +75,43 @@ export default function ProjectsPage() {
                   <p>更新：{new Date(story.updatedAt).toLocaleString('zh-TW')}</p>
                 </div>
                 <div className="flex gap-2">
-                  <button
-                    onClick={() => navigate(`/editor/${story.id}`)}
-                    className="flex-1 px-3 py-1.5 text-xs bg-primary text-primary-foreground rounded-md"
-                  >
-                    編輯
-                  </button>
-                  <button
-                    onClick={() => handleDuplicate(story.id)}
-                    className="px-3 py-1.5 text-xs border border-border rounded-md hover:bg-muted"
-                  >
-                    複製
-                  </button>
-                  <button
-                    onClick={() => handleDelete(story.id)}
-                    className="px-3 py-1.5 text-xs border border-destructive text-destructive rounded-md hover:bg-destructive/10"
-                  >
-                    刪除
-                  </button>
+                  {deleteConfirmId === story.id ? (
+                    <>
+                      <button
+                        onClick={() => handleDelete(story.id)}
+                        className="flex-1 px-3 py-1.5 text-xs bg-destructive text-destructive-foreground rounded-md"
+                      >
+                        確認刪除
+                      </button>
+                      <button
+                        onClick={() => setDeleteConfirmId(null)}
+                        className="flex-1 px-3 py-1.5 text-xs border border-border rounded-md"
+                      >
+                        取消
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        onClick={() => navigate(`/editor/${story.id}`)}
+                        className="flex-1 px-3 py-1.5 text-xs bg-primary text-primary-foreground rounded-md"
+                      >
+                        編輯
+                      </button>
+                      <button
+                        onClick={() => handleDuplicate(story.id)}
+                        className="px-3 py-1.5 text-xs border border-border rounded-md hover:bg-muted"
+                      >
+                        複製
+                      </button>
+                      <button
+                        onClick={() => setDeleteConfirmId(story.id)}
+                        className="px-3 py-1.5 text-xs border border-destructive text-destructive rounded-md hover:bg-destructive/10"
+                      >
+                        刪除
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             ))}

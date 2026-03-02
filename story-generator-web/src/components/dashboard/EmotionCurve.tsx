@@ -1,22 +1,23 @@
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import { calculateAllMetrics } from '@/features/rhythm/emotionEngine'
-import type { Chapter } from '@/types'
+import type { Chapter, ChapterEmotionMetrics } from '@/types'
 import { useMemo } from 'react'
 
 interface EmotionCurveProps {
   chapters: Chapter[]
+  metrics?: ChapterEmotionMetrics[]
 }
 
-export default function EmotionCurve({ chapters }: EmotionCurveProps) {
+export default function EmotionCurve({ chapters, metrics: externalMetrics }: EmotionCurveProps) {
   const data = useMemo(() => {
-    const metrics = calculateAllMetrics(chapters)
+    const metrics = externalMetrics ?? calculateAllMetrics(chapters)
     return metrics.map((m, i) => ({
       chapter: `第${i + 1}章`,
       爽點: Math.round(m.pleasure * 10) / 10,
       虐點: Math.round(m.pain * 10) / 10,
       緊張度: Math.round(m.tension * 10) / 10,
     }))
-  }, [chapters])
+  }, [chapters, externalMetrics])
 
   const hasData = chapters.some(ch => ch.events.length > 0)
 

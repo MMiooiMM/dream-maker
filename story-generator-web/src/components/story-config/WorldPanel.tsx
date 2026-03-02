@@ -20,7 +20,7 @@ import type {
   AboMarkRemoval,
   AboFertilityRule,
 } from '@/types'
-import { cn } from '@/lib/utils'
+import ToggleSwitch from '@/components/ui/ToggleSwitch'
 
 export default function WorldPanel() {
   const story = useStoryStore(s => s.story)
@@ -100,22 +100,7 @@ export default function WorldPanel() {
             <h3 className="font-medium">🧬 ABO 世界觀</h3>
             <p className="text-xs text-muted-foreground">信息素、標記與分級規則的全局設定</p>
           </div>
-          <button
-            role="switch"
-            aria-checked={aboEnabled}
-            onClick={() => setAboEnabled(!aboEnabled)}
-            className={cn(
-              'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1',
-              aboEnabled ? 'bg-primary' : 'bg-muted-foreground/30'
-            )}
-          >
-            <span
-              className={cn(
-                'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200',
-                aboEnabled ? 'translate-x-4' : 'translate-x-0'
-              )}
-            />
-          </button>
+          <ToggleSwitch checked={aboEnabled} onChange={setAboEnabled} label="ABO 世界觀開關" />
         </div>
 
         {aboEnabled && (
@@ -263,22 +248,7 @@ export default function WorldPanel() {
               </div>
 
               <div className="flex items-center gap-3">
-                <button
-                  role="switch"
-                  aria-checked={abo.malePregnancy}
-                  onClick={() => updateAboWorld({ malePregnancy: !abo.malePregnancy })}
-                  className={cn(
-                    'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1',
-                    abo.malePregnancy ? 'bg-primary' : 'bg-muted-foreground/30'
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200',
-                      abo.malePregnancy ? 'translate-x-4' : 'translate-x-0'
-                    )}
-                  />
-                </button>
+                <ToggleSwitch checked={abo.malePregnancy} onChange={(v) => updateAboWorld({ malePregnancy: v })} label="男孕設定開關" />
                 <div className="text-sm">
                   <span className="font-medium">男孕設定</span>
                   <span className="text-xs text-muted-foreground">（允許 Alpha/Omega 男孕）</span>

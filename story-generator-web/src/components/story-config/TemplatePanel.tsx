@@ -10,6 +10,7 @@ export default function TemplatePanel() {
   const setActiveTab = useUIStore(s => s.setActiveTab)
 
   const handleSelect = (id: TemplateId) => {
+    if (story && !confirm('目前的故事設定將被覆蓋，確定要切換模板嗎？')) return
     createNewStory(id)
     setActiveTab('world')
   }
