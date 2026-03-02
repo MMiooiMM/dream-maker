@@ -31,7 +31,7 @@ export default function EditorPage() {
           loadStoryToStore(s)
           addRecentStory(s.id)
         }
-      })
+      }).catch(err => console.error('Failed to load story:', err))
     }
   }, [id, loadStoryToStore])
 
@@ -39,10 +39,14 @@ export default function EditorPage() {
   const autoSave = useCallback(() => {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
     saveTimerRef.current = setTimeout(async () => {
-      const current = useStoryStore.getState().story
-      if (current && useStoryStore.getState().isDirty) {
-        await saveStory(current)
-        markSaved()
+      try {
+        const current = useStoryStore.getState().story
+        if (current && useStoryStore.getState().isDirty) {
+          await saveStory(current)
+          markSaved()
+        }
+      } catch (err) {
+        console.error('Failed to auto-save story:', err)
       }
     }, 2000)
   }, [markSaved])

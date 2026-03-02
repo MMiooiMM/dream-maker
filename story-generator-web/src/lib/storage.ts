@@ -17,34 +17,57 @@ export { db }
 // ============================================================
 
 export async function saveStory(story: StoryConfig): Promise<void> {
-  story.updatedAt = new Date().toISOString()
-  await db.stories.put(story)
+  try {
+    story.updatedAt = new Date().toISOString()
+    await db.stories.put(story)
+  } catch (err) {
+    console.error('Failed to save story:', err)
+  }
 }
 
 export async function loadStory(id: string): Promise<StoryConfig | undefined> {
-  return await db.stories.get(id)
+  try {
+    return await db.stories.get(id)
+  } catch (err) {
+    console.error('Failed to load story:', err)
+    return undefined
+  }
 }
 
 export async function listStories(): Promise<StoryConfig[]> {
-  return await db.stories.orderBy('updatedAt').reverse().toArray()
+  try {
+    return await db.stories.orderBy('updatedAt').reverse().toArray()
+  } catch (err) {
+    console.error('Failed to list stories:', err)
+    return []
+  }
 }
 
 export async function deleteStory(id: string): Promise<void> {
-  await db.stories.delete(id)
+  try {
+    await db.stories.delete(id)
+  } catch (err) {
+    console.error('Failed to delete story:', err)
+  }
 }
 
 export async function duplicateStory(id: string, newId: string): Promise<StoryConfig | undefined> {
-  const original = await db.stories.get(id)
-  if (!original) return undefined
-  const copy: StoryConfig = {
-    ...original,
-    id: newId,
-    title: `${original.title} (副本)`,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+  try {
+    const original = await db.stories.get(id)
+    if (!original) return undefined
+    const copy: StoryConfig = {
+      ...original,
+      id: newId,
+      title: `${original.title} (副本)`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    await db.stories.put(copy)
+    return copy
+  } catch (err) {
+    console.error('Failed to duplicate story:', err)
+    return undefined
   }
-  await db.stories.put(copy)
-  return copy
 }
 
 // ============================================================

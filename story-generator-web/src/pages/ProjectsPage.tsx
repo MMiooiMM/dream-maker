@@ -8,19 +8,27 @@ export default function ProjectsPage() {
   const [stories, setStories] = useState<StoryConfig[]>([])
 
   useEffect(() => {
-    listStories().then(setStories)
+    listStories().then(setStories).catch(err => console.error('Failed to load stories:', err))
   }, [])
 
   const handleDelete = async (id: string) => {
     if (!confirm('確定要刪除此故事嗎？')) return
-    await deleteStory(id)
-    setStories(prev => prev.filter(s => s.id !== id))
+    try {
+      await deleteStory(id)
+      setStories(prev => prev.filter(s => s.id !== id))
+    } catch (err) {
+      console.error('Failed to delete story:', err)
+    }
   }
 
   const handleDuplicate = async (id: string) => {
-    const newId = `story-${Date.now()}`
-    const copy = await duplicateStory(id, newId)
-    if (copy) setStories(prev => [copy, ...prev])
+    try {
+      const newId = `story-${Date.now()}`
+      const copy = await duplicateStory(id, newId)
+      if (copy) setStories(prev => [copy, ...prev])
+    } catch (err) {
+      console.error('Failed to duplicate story:', err)
+    }
   }
 
   return (
