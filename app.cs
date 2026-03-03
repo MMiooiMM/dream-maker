@@ -1,6 +1,7 @@
 ﻿#:package GitHub.Copilot.SDK@0.1.23
 
 using GitHub.Copilot.SDK;
+using System.Text.Json;
 
 var WORKING_DIRECTORY = @"D:\Code\DreamMaker";
 var STORYBOOK_DIRECTORY = Path.Combine(WORKING_DIRECTORY, "storybook");
@@ -40,12 +41,13 @@ try
 
       case "chapter":
          var target = inputArgs.Length > 1 ? inputArgs[1].ToLower() : "";
+         var chapterCount = GetConfiguredChapterCount();
          if (target == "all")
          {
-            for (int i = 1; i <= 12; i++)
+            for (int i = 1; i <= chapterCount; i++)
                await RunChapterWritingWorkflow(i);
          }
-         else if (int.TryParse(target, out int chapterIndex) && chapterIndex >= 1 && chapterIndex <= 12)
+         else if (int.TryParse(target, out int chapterIndex) && chapterIndex >= 1 && chapterIndex <= chapterCount)
          {
             await RunChapterWritingWorkflow(chapterIndex);
          }
@@ -74,7 +76,7 @@ void PrintHelp()
      blueprint          讀取 story-config.json，AI 產出 storybook/blueprint.json
      todo               讀取 blueprint.json，AI 為每章設計寫作 todo list，輸出至 storybook/chapter-todos.json
      chapter <n>        讀取藍圖 + 第 n 章 todo，AI 產出第 n 章小說正文，輸出至 storybook/chapters/chapter-{nn}.md
-     chapter all        批次產出所有 12 章
+     chapter all        批次產出所有章節（依 story-config.json 的 chapterCount，預設 12）
 
    Examples:
      dotnet app.cs blueprint
@@ -82,6 +84,49 @@ void PrintHelp()
      dotnet app.cs chapter 1
      dotnet app.cs chapter all
    """);
+}
+
+int GetConfiguredChapterCount()
+{
+   const int fallbackChapterCount = 12;
+
+   try
+   {
+      if (!File.Exists(STORY_CONFIG_PATH))
+         return fallbackChapterCount;
+
+      using var configDocument = JsonDocument.Parse(File.ReadAllText(STORY_CONFIG_PATH));
+      if (!configDocument.RootElement.TryGetProperty("chapterCount", out var chapterCountElement))
+         return fallbackChapterCount;
+
+      if (chapterCountElement.ValueKind == JsonValueKind.Number &&
+          chapterCountElement.TryGetInt32(out var chapterCountFromNumber) &&
+          chapterCountFromNumber >= 1)
+      {
+         return chapterCountFromNumber;
+      }
+
+      if (chapterCountElement.ValueKind == JsonValueKind.String &&
+          int.TryParse(chapterCountElement.GetString(), out var chapterCountFromString) &&
+          chapterCountFromString >= 1)
+      {
+         return chapterCountFromString;
+      }
+   }
+   catch (JsonException ex)
+   {
+      Console.WriteLine($"Warning: Failed to parse {STORY_CONFIG_PATH}: {ex.Message}. Using default chapterCount={fallbackChapterCount}.");
+   }
+   catch (IOException ex)
+   {
+      Console.WriteLine($"Warning: Failed to read {STORY_CONFIG_PATH}: {ex.Message}. Using default chapterCount={fallbackChapterCount}.");
+   }
+   catch (UnauthorizedAccessException ex)
+   {
+      Console.WriteLine($"Warning: Access denied for {STORY_CONFIG_PATH}: {ex.Message}. Using default chapterCount={fallbackChapterCount}.");
+   }
+
+   return fallbackChapterCount;
 }
 
 async Task<CopilotSession> CreateSessionWithConfig()

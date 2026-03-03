@@ -4,7 +4,7 @@
 
 DreamMaker 是一套「**設定器 + 生成器**」的完整創作系統：
 
-- **Web 設定器**（`story-generator-web/`）— 像遊戲一樣，透過選項式操作打造 12 章故事配置（含配角身分與初始關係設定）
+- **Web 設定器**（`story-generator-web/`）— 像遊戲一樣，透過選項式操作打造故事章節配置（含配角身分與初始關係設定）
 - **CLI 生成器**（`app.cs`）— 讀取設定，驅動 AI 依序生成寫作藍圖、章節 Todo、完整小說章節
 
 ---
@@ -53,7 +53,7 @@ DreamMaker/
        ↓ dotnet app.cs todo
 [4] storybook/chapter-todos.json（各章細部 Todo）
        ↓ dotnet app.cs chapter all
-[5] storybook/chapters/chapter-01~12.md（完整小說）
+[5] storybook/chapters/chapter-01~N.md（完整小說；N 依 chapterCount，預設 12）
 ```
 
 ### Step 1 — Web 設定器
@@ -66,6 +66,7 @@ npm run dev
 ```
 
 完成設定後，點擊「匯出」→「JSON」，將 `story-config.json` 下載至 `storybook/` 目錄。
+「⚡ 一鍵生成配置」會以相遇型開場事件錨定第一章，並採較低鉤子密度策略（不強制每章都放章尾鉤子）。
 
 ### Step 2-5 — CLI 生成器
 
@@ -83,7 +84,7 @@ dotnet app.cs todo
 # 生成單一章節
 dotnet app.cs chapter 1
 
-# 批次生成全部 12 章
+# 批次生成全部章節（依 storybook/story-config.json 的 chapterCount，未設定時預設 12 章）
 dotnet app.cs chapter all
 ```
 

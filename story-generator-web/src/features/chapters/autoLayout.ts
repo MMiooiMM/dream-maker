@@ -38,6 +38,20 @@ const PREFERRED_HOOK_IDS = [
   'hook-suspense',
 ]
 
+const HOOK_PROBABILITY_BY_REVERSAL: Record<StoryConfig['tone']['reversalFrequency'], number> = {
+  low: 0.2,
+  medium: 0.4,
+  high: 0.6,
+}
+
+function getPreferredOpeningEncounterId(config: StoryConfig): string {
+  if (config.relationship.start === 'arranged') return 'rel-arranged-encounter'
+  if (config.world.genre === 'campus') return 'rel-campus-collision'
+  if (config.world.genre === 'workplace') return 'rel-project-partner'
+  if (config.world.genre === 'entertainment') return 'rel-variety-coop'
+  return 'rel-first-meet'
+}
+
 function pickBlockIdByCategory(category: string, preferred: string[]): string | null {
   for (const id of preferred) {
     const block = getBlockById(id)
@@ -277,10 +291,42 @@ export function autoLayoutChapters(config: StoryConfig): Chapter[] {
       events.push(createEventInstance(picked.id))
     }
 
-    // Ensure hook at chapter end (for non-final chapters)
+    // Ensure chapter 1 starts with an encounter-style relationship beat
+    if (chapter.index === 1) {
+      const preferredOpeningId = getPreferredOpeningEncounterId(config)
+      const openingCandidates = [preferredOpeningId, 'rel-first-meet'].filter((id, idx, arr) => arr.indexOf(id) === idx)
+      const canUseOpening = (id: string) =>
+        events.some(e => e.blockId === id) ||
+        canUseBlockInChapter(chapters, chapter.index - 1, id, config.world.genre)
+
+      let openingId = openingCandidates.find(canUseOpening)
+      if (!openingId) {
+        openingId = EVENT_BLOCKS.find(b =>
+          b.category === 'relationship' &&
+          b.suggestedPhase.includes('early') &&
+          canUseOpening(b.id)
+        )?.id
+      }
+
+      if (openingId) {
+        const existingIdx = events.findIndex(e => e.blockId === openingId)
+        if (existingIdx >= 0) {
+          const [ev] = events.splice(existingIdx, 1)
+          events.unshift(ev)
+        } else {
+          events.unshift(createEventInstance(openingId))
+        }
+      }
+    }
+
+    // Add hooks with lighter density
     if (chapter.index < targetCount) {
+      const isPenultimateChapter = chapter.index === targetCount - 1
+      const isActBreakChapter = suggestedCats.includes('hook')
+      const shouldForceHook = isActBreakChapter || isPenultimateChapter
+      const shouldTryHook = shouldForceHook || Math.random() < HOOK_PROBABILITY_BY_REVERSAL[config.tone.reversalFrequency]
       const hasHook = events.some(e => e.blockId.startsWith('hook-'))
-      if (!hasHook) {
+      if (shouldTryHook && !hasHook) {
         const hookBlocks = EVENT_BLOCKS.filter(b => b.category === 'hook' && b.suggestedPhase.includes(phase) && isBlockAllowedInWorld(b, config.world.genre) && canUseBlockInChapter(chapters, chapter.index - 1, b.id, config.world.genre))
         if (hookBlocks.length > 0) {
           const picked = hookBlocks[Math.floor(Math.random() * hookBlocks.length)]
