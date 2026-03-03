@@ -61,12 +61,20 @@ export default function ChapterPanel() {
     if (!story) return
     const w = detectWarnings(story.chapters)
     setWarnings(w)
-    const updatedChapters = story.chapters.map((ch, i) => ({
-      ...ch,
-      metrics: metrics[i] ?? ch.metrics,
-    }))
-    const hasChanges = updatedChapters.some((ch, i) => ch.metrics !== story.chapters[i].metrics)
-    if (hasChanges) setChapters(updatedChapters)
+    const hasChanges = story.chapters.some((ch, i) => {
+      const m = metrics[i]
+      if (!m) return false
+      const o = ch.metrics
+      return o.pleasure !== m.pleasure || o.pain !== m.pain ||
+        o.tension !== m.tension || o.misunderstanding !== m.misunderstanding
+    })
+    if (hasChanges) {
+      const updatedChapters = story.chapters.map((ch, i) => ({
+        ...ch,
+        metrics: metrics[i] ?? ch.metrics,
+      }))
+      setChapters(updatedChapters)
+    }
   }, [metrics, setWarnings, story, setChapters])
 
   if (!story) return null
