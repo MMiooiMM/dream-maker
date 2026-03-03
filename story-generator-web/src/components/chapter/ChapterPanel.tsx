@@ -46,6 +46,17 @@ export default function ChapterPanel() {
   const [customCount, setCustomCount] = useState('')
   const [showCustomInput, setShowCustomInput] = useState(false)
   const [mobileTab, setMobileTab] = useState<MobileTab>('map')
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true
+  )
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(min-width: 1024px)')
+    const updateViewport = () => setIsDesktop(mediaQuery.matches)
+    updateViewport()
+    mediaQuery.addEventListener('change', updateViewport)
+    return () => mediaQuery.removeEventListener('change', updateViewport)
+  }, [])
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -227,83 +238,87 @@ export default function ChapterPanel() {
           </button>
         </div>
 
-        <div className="hidden lg:flex flex-1 min-h-0">
-          <div
-            className={cn(
-              'border-r border-border flex-shrink-0 overflow-hidden flex flex-col transition-all duration-200',
-              showLibrary ? 'w-64' : 'w-0'
+        {isDesktop && (
+          <div className="flex flex-1 min-h-0">
+            <div
+              className={cn(
+                'border-r border-border flex-shrink-0 overflow-hidden flex flex-col transition-all duration-200',
+                showLibrary ? 'w-64' : 'w-0'
+              )}
+            >
+              {showLibrary && <BlockLibrary />}
+            </div>
+
+            <div className="flex-1 flex flex-col overflow-hidden min-w-0 min-h-0">
+              <div className="p-4 overflow-y-auto flex-1">
+                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8 gap-3 mb-6" role="list" aria-label={`${chapterCount}章節地圖`}>
+                  {story.chapters.map(ch => (
+                    <div key={ch.index} role="listitem">
+                      <MemoizedChapterCard
+                        chapter={ch}
+                        isSelected={selectedIdx === ch.index}
+                        onClick={() => setSelected(ch.index)}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <MemoizedEmotionCurve chapters={story.chapters} metrics={metrics} />
+                <WarningList />
+              </div>
+            </div>
+
+            <div className={cn(
+              'border-l border-border flex-shrink-0 overflow-hidden transition-all duration-200',
+              selectedIdx ? 'w-80' : 'w-0'
+            )}>
+              {selectedIdx && <ChapterEditor />}
+            </div>
+          </div>
+        )}
+
+        {!isDesktop && (
+          <div className="flex-1 min-h-0">
+            {mobileTab === 'map' && (
+              <div className="p-3 overflow-y-auto h-full space-y-4">
+                <p className="text-xs text-muted-foreground">先選擇章節，再切到「事件區塊庫」點選事件即可加入。</p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3" role="list" aria-label={`${chapterCount}章節地圖`}>
+                  {story.chapters.map(ch => (
+                    <div key={ch.index} role="listitem">
+                      <MemoizedChapterCard
+                        chapter={ch}
+                        isSelected={selectedIdx === ch.index}
+                        onClick={() => {
+                          setSelected(ch.index)
+                          setMobileTab('editor')
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+                <MemoizedEmotionCurve chapters={story.chapters} metrics={metrics} />
+                <WarningList />
+              </div>
             )}
-          >
-            {showLibrary && <BlockLibrary />}
+
+            {mobileTab === 'library'&& (
+              <div className="h-full flex flex-col">
+                <div className="px-3 py-2 border-b border-border text-xs text-muted-foreground">
+                  {selectedIdx ? `目前章節：第 ${selectedIdx} 章，點選事件可直接加入` : '請先到章節地圖選擇要編輯的章節'}
+                </div>
+                <div className="flex-1 min-h-0">
+                  <BlockLibrary onSelectBlock={handleBlockTapAdd} />
+                </div>
+              </div>
+            )}
+
+            {mobileTab === 'editor' && (
+              <div className="h-full border-t border-border">
+                {selectedIdx ? <ChapterEditor /> : <div className="h-full flex items-center justify-center text-sm text-muted-foreground">請先選擇章節</div>}
+              </div>
+            )}
           </div>
-
-          <div className="flex-1 flex flex-col overflow-hidden min-w-0 min-h-0">
-            <div className="p-4 overflow-y-auto flex-1">
-              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8 gap-3 mb-6" role="list" aria-label={`${chapterCount}章節地圖`}>
-                {story.chapters.map(ch => (
-                  <div key={ch.index} role="listitem">
-                    <MemoizedChapterCard
-                      chapter={ch}
-                      isSelected={selectedIdx === ch.index}
-                      onClick={() => setSelected(ch.index)}
-                    />
-                  </div>
-                ))}
-              </div>
-
-              <MemoizedEmotionCurve chapters={story.chapters} metrics={metrics} />
-              <WarningList />
-            </div>
-          </div>
-
-          <div className={cn(
-            'border-l border-border flex-shrink-0 overflow-hidden transition-all duration-200',
-            selectedIdx ? 'w-80' : 'w-0'
-          )}>
-            {selectedIdx && <ChapterEditor />}
-          </div>
-        </div>
-
-        <div className="lg:hidden flex-1 min-h-0">
-          {mobileTab === 'map' && (
-            <div className="p-3 overflow-y-auto h-full space-y-4">
-              <p className="text-xs text-muted-foreground">先選擇章節，再切到「事件區塊庫」點選事件即可加入。</p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3" role="list" aria-label={`${chapterCount}章節地圖`}>
-                {story.chapters.map(ch => (
-                  <div key={ch.index} role="listitem">
-                    <MemoizedChapterCard
-                      chapter={ch}
-                      isSelected={selectedIdx === ch.index}
-                      onClick={() => {
-                        setSelected(ch.index)
-                        setMobileTab('editor')
-                      }}
-                    />
-                  </div>
-                ))}
-              </div>
-              <MemoizedEmotionCurve chapters={story.chapters} metrics={metrics} />
-              <WarningList />
-            </div>
-          )}
-
-          {mobileTab === 'library'&& (
-            <div className="h-full flex flex-col">
-              <div className="px-3 py-2 border-b border-border text-xs text-muted-foreground">
-                {selectedIdx ? `目前章節：第 ${selectedIdx} 章，點選事件可直接加入` : '請先到章節地圖選擇要編輯的章節'}
-              </div>
-              <div className="flex-1 min-h-0">
-                <BlockLibrary onSelectBlock={handleBlockTapAdd} />
-              </div>
-            </div>
-          )}
-
-          {mobileTab === 'editor' && (
-            <div className="h-full border-t border-border">
-              {selectedIdx ? <ChapterEditor /> : <div className="h-full flex items-center justify-center text-sm text-muted-foreground">請先選擇章節</div>}
-            </div>
-          )}
-        </div>
+        )}
       </div>
 
       <DragOverlay>
