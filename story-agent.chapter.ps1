@@ -126,6 +126,80 @@ function Invoke-CodexStage {
   }
 }
 
+function Get-ChapterMemorySnapshot {
+  param([Parameter(Mandatory = $true)][string]$Path)
+
+  if (-not (Test-Path -LiteralPath $Path)) {
+    return [pscustomobject]@{
+      LastUpdatedChapter = $null
+      ChapterNumbers = @()
+    }
+  }
+
+  $raw = Get-Content -Raw -Path $Path
+  if ([string]::IsNullOrWhiteSpace($raw)) {
+    return [pscustomobject]@{
+      LastUpdatedChapter = $null
+      ChapterNumbers = @()
+    }
+  }
+
+  try {
+    $memory = $raw | ConvertFrom-Json -ErrorAction Stop
+  }
+  catch {
+    throw "無法解析 $Path。原因: $($_.Exception.Message)"
+  }
+
+  $chapterNumbers = New-Object 'System.Collections.Generic.List[int]'
+  if ($null -ne $memory.chapters) {
+    foreach ($entry in @($memory.chapters)) {
+      if ($null -eq $entry) {
+        continue
+      }
+
+      $chapterNumber = 0
+      if ([int]::TryParse([string]$entry.chapter, [ref]$chapterNumber) -and $chapterNumber -ge 1 -and -not $chapterNumbers.Contains($chapterNumber)) {
+        [void]$chapterNumbers.Add($chapterNumber)
+      }
+    }
+  }
+
+  $lastUpdatedChapter = $null
+  $parsedLastUpdatedChapter = 0
+  if ($null -ne $memory.lastUpdatedChapter -and [int]::TryParse([string]$memory.lastUpdatedChapter, [ref]$parsedLastUpdatedChapter) -and $parsedLastUpdatedChapter -ge 1) {
+    $lastUpdatedChapter = $parsedLastUpdatedChapter
+  }
+
+  return [pscustomobject]@{
+    LastUpdatedChapter = $lastUpdatedChapter
+    ChapterNumbers = $chapterNumbers.ToArray()
+  }
+}
+
+function Assert-ChapterMemoryUpdated {
+  param(
+    [Parameter(Mandatory = $true)][int]$ChapterIndex,
+    [Parameter(Mandatory = $true)][pscustomobject]$BeforeSnapshot
+  )
+
+  $afterSnapshot = Get-ChapterMemorySnapshot -Path $chapterMemoryPath
+
+  if ($afterSnapshot.ChapterNumbers -notcontains $ChapterIndex) {
+    throw "chapter-memory.json 未包含第 $ChapterIndex 章記錄。"
+  }
+
+  foreach ($existingChapter in @($BeforeSnapshot.ChapterNumbers)) {
+    if ($afterSnapshot.ChapterNumbers -notcontains $existingChapter) {
+      throw "chapter-memory.json 更新後遺失既有章節記錄：第 $existingChapter 章。"
+    }
+  }
+
+  if ($afterSnapshot.LastUpdatedChapter -ne $ChapterIndex) {
+    throw "chapter-memory.json 的 lastUpdatedChapter 應為 $ChapterIndex，實際為 $($afterSnapshot.LastUpdatedChapter)。"
+  }
+}
+
 function Get-ChapterPrompt {
   param([Parameter(Mandatory = $true)][int]$ChapterIndex)
   $chapterOutputPath = Join-Path $chaptersDirectory ("chapter-{0:D2}.md" -f $ChapterIndex)
@@ -140,6 +214,9 @@ function Get-ChapterPrompt {
 4. 產出本章正文（繁體中文，至少 3000 字，建議 4000-5000 字）
 5. 以 Markdown 覆寫：`$chapterOutputPath`
 6. 依據本章內容更新記憶 JSON：`$chapterMemoryPath`
+   - 若檔案不存在，建立新檔
+   - 若檔案已存在，必須保留既有 `chapters` 內容，只新增目前章節或覆寫同章節記錄，禁止刪除其他章節
+   - `chapters` 請依章節順序排列，並將 `lastUpdatedChapter` 更新為 $ChapterIndex
 
 正文硬性要求：
 - 嚴格遵循角色設定，不可 OOC
@@ -151,6 +228,7 @@ chapter-memory.json 必要結構：
 {
   "lastUpdatedChapter": $ChapterIndex,
   "chapters": [
+    ...既有其他章節記錄（若檔案原本存在，必須保留）...,
     {
       "chapter": $ChapterIndex,
       "keyEvents": ["3-5 條關鍵事件"],
@@ -183,12 +261,14 @@ function Invoke-ChapterWorkflow {
   Ensure-Directory -Path $chaptersDirectory
   Ensure-FileExists -Path $blueprintOutputPath -Hint "請先執行 blueprint。"
   Ensure-FileExists -Path $chapterTodosPath -Hint "請先執行 todo。"
+  $memorySnapshotBefore = Get-ChapterMemorySnapshot -Path $chapterMemoryPath
 
   Invoke-CodexStage -Stage ("chapter-{0:D2}" -f $ChapterIndex) -Prompt (Get-ChapterPrompt -ChapterIndex $ChapterIndex)
 
   $chapterOutputPath = Join-Path $chaptersDirectory ("chapter-{0:D2}.md" -f $ChapterIndex)
   Ensure-FileExists -Path $chapterOutputPath -Hint "Codex 未產出章節 Markdown，請檢查上方 log。"
   Ensure-FileExists -Path $chapterMemoryPath -Hint "Codex 未更新 chapter-memory.json，請檢查上方 log。"
+  Assert-ChapterMemoryUpdated -ChapterIndex $ChapterIndex -BeforeSnapshot $memorySnapshotBefore
   Write-AgentLog "chapter $ChapterIndex workflow 完成。"
 }
 
