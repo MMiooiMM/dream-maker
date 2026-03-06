@@ -57,7 +57,18 @@ function Get-ConfiguredChapterCount {
     }
 
     $config = $raw | ConvertFrom-Json -ErrorAction Stop
-    $value = $config.chapterCount
+    $value = $null
+
+    if ($null -ne $config.PSObject.Properties['chapterCount']) {
+      $value = $config.chapterCount
+    }
+    elseif (
+      $null -ne $config.PSObject.Properties['story'] -and
+      $null -ne $config.story -and
+      $null -ne $config.story.PSObject.Properties['chapterCount']
+    ) {
+      $value = $config.story.chapterCount
+    }
 
     if ($null -eq $value) {
       return $fallbackChapterCount
@@ -90,6 +101,7 @@ function Invoke-CodexStage {
       --skip-git-repo-check `
       --sandbox workspace-write `
       --model $Model `
+      -c 'model_reasoning_effort="high"' `
       --output-last-message $lastMessagePath `
       - 2>&1
 
@@ -105,7 +117,10 @@ function Invoke-CodexStage {
 
     $lastMessage = ""
     if (Test-Path -LiteralPath $lastMessagePath) {
-      $lastMessage = (Get-Content -Raw -Path $lastMessagePath).Trim()
+      $lastMessageRaw = Get-Content -Raw -Path $lastMessagePath -ErrorAction SilentlyContinue
+      if ($null -ne $lastMessageRaw) {
+        $lastMessage = $lastMessageRaw.Trim()
+      }
       Remove-Item -Path $lastMessagePath -Force -ErrorAction SilentlyContinue
     }
 
@@ -208,12 +223,12 @@ function Get-ChapterPrompt {
 你是「DreamMaker 小說正文 Agent」，擅長現代言情與娛樂圈題材。
 
 請在工作目錄中直接操作檔案，完成第 $ChapterIndex 章生成與記憶更新：
-1. 讀取藍圖：`$blueprintOutputPath`（chapter = $ChapterIndex）
-2. 讀取 todo：`$chapterTodosPath`（chapter = $ChapterIndex）
-3. 若 `$chapterMemoryPath` 存在，先讀取既有章節記憶並延續
+1. 讀取藍圖：``$blueprintOutputPath``（chapter = $ChapterIndex）
+2. 讀取 todo：``$chapterTodosPath``（chapter = $ChapterIndex）
+3. 若 ``$chapterMemoryPath`` 存在，先讀取既有章節記憶並延續
 4. 產出本章正文（繁體中文，至少 3000 字，建議 4000-5000 字）
-5. 以 Markdown 覆寫：`$chapterOutputPath`
-6. 依據本章內容更新記憶 JSON：`$chapterMemoryPath`
+5. 以 Markdown 覆寫：``$chapterOutputPath``
+6. 依據本章內容更新記憶 JSON：``$chapterMemoryPath``
    - 若檔案不存在，建立新檔
    - 若檔案已存在，必須保留既有 `chapters` 內容，只新增目前章節或覆寫同章節記錄，禁止刪除其他章節
    - `chapters` 請依章節順序排列，並將 `lastUpdatedChapter` 更新為 $ChapterIndex

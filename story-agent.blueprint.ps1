@@ -56,6 +56,7 @@ function Invoke-CodexStage {
       --skip-git-repo-check `
       --sandbox workspace-write `
       --model $Model `
+      -c 'model_reasoning_effort="high"' `
       --output-last-message $lastMessagePath `
       - 2>&1
 
@@ -71,7 +72,10 @@ function Invoke-CodexStage {
 
     $lastMessage = ""
     if (Test-Path -LiteralPath $lastMessagePath) {
-      $lastMessage = (Get-Content -Raw -Path $lastMessagePath).Trim()
+      $lastMessageRaw = Get-Content -Raw -Path $lastMessagePath -ErrorAction SilentlyContinue
+      if ($null -ne $lastMessageRaw) {
+        $lastMessage = $lastMessageRaw.Trim()
+      }
       Remove-Item -Path $lastMessagePath -Force -ErrorAction SilentlyContinue
     }
 
@@ -97,11 +101,11 @@ function Get-BlueprintPrompt {
 你是「DreamMaker 故事總編輯 Agent」。
 
 請在工作目錄中直接操作檔案，執行完整藍圖生成流程，並遵守以下規則：
-1. 讀取故事主設定：`$storyConfigPath`
-2. 讀取事件與選項字典：`$blocksJsonPath`、`$optionsJsonPath`
+1. 讀取故事主設定：``$storyConfigPath``
+2. 讀取事件與選項字典：``$blocksJsonPath``、``$optionsJsonPath``
 3. 依據設定產生完整章節藍圖，所有文字使用繁體中文。
 4. 角色姓名、身份、性格與關係必須嚴格沿用使用者設定，不可擅自更名或重寫核心設定。
-5. 請輸出為合法 JSON，並直接覆寫：`$blueprintOutputPath`
+5. 請輸出為合法 JSON，並直接覆寫：``$blueprintOutputPath``
 6. 章節數必須與 story-config.json 的 chapterCount 一致（缺省時預設 12）
 
 JSON 建議結構（可補充欄位，但不得刪除必要欄位）：

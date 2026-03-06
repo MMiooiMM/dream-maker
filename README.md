@@ -21,6 +21,10 @@ DreamMaker/
 ├── story-agent.todo.ps1           # 生成 storybook/chapter-todos.json
 ├── story-agent.chapter.ps1        # 生成單章或全部章節正文 + chapter-memory.json
 ├── story-agent.all.ps1            # 依序呼叫 blueprint/todo/chapter 三支腳本
+├── story-agent.feedback.ps1       # 生成讀者回饋（revision-round-N/reader-feedback.md）
+├── story-agent.revision-plan.ps1  # 生成修訂計畫 + 一致性風險分析
+├── story-agent.revise.ps1         # 依 approved 修訂項更新 round-N 藍圖 / Todo / 章節 / 記憶
+├── story-agent.revision.common.ps1 # 修訂流程共用函式
 ├── shared/story-config/           # 前後端共用資料（JSON 格式）
 │   ├── blocks.json                # 事件區塊定義（30+ 個）
 │   ├── options.json               # 所有下拉選項（世界觀、角色、基調等）
@@ -36,11 +40,20 @@ DreamMaker/
     ├── blueprint.json             # AI 產出的章節寫作藍圖
     ├── chapter-todos.json         # AI 產出的各章 Todo List
     ├── chapter-memory.json        # AI 維護的跨章記憶（自動更新）
+    ├── blueprint.round-1~3.json   # 各輪修訂後藍圖
+    ├── chapter-todos.round-1~3.json
+    ├── chapter-memory.round-1~3.json
+    ├── revision-round-1~3/
+    │   ├── reader-feedback.md     # 該輪全書讀者回饋
+    │   ├── revision-plan.json     # 該輪受控修訂計畫（需人工確認 approvalStatus）
+    │   ├── consistency-report.json # 修訂前/後一致性檢查
+    │   └── chapters/              # 該輪修訂後的完整章節副本
     └── chapters/
         ├── chapter-01.md
         ├── chapter-02.md
         └── ...
 ```
+
 
 ---
 
@@ -56,6 +69,12 @@ DreamMaker/
 [4] storybook/chapter-todos.json（各章細部 Todo）
        ↓ pwsh -File .\story-agent.chapter.ps1 all
 [5] storybook/chapters/chapter-01~N.md（完整小說；N 依 chapterCount，預設 12）
+       ↓（可選）三輪讀者回饋修訂流程
+[6] storybook/revision-round-N/reader-feedback.md（全書讀者回饋）
+       ↓ pwsh -File .\story-agent.revision-plan.ps1 N
+[7] storybook/revision-round-N/revision-plan.json（待人工確認）
+       ↓ 手動將 approvalStatus 設為 approved / rejected
+[8] storybook/blueprint.round-N.json + chapter-todos.round-N.json + revision-round-N/chapters/
 ```
 
 ### Step 1 — Web 設定器（根目錄）
@@ -97,6 +116,62 @@ pwsh -File .\story-agent.chapter.ps1 all
 # 一次跑完整流程（blueprint -> todo -> chapter all）
 pwsh -File .\story-agent.all.ps1
 ```
+### Step 6-8 — 三輪讀者回饋修訂流程（半自動）
+
+這條流程是在完整故事生成後使用，固定最多做 3 輪。每一輪都會：
+- 先全書重看，生成 `reader-feedback.md`
+- 再把自然語言回饋轉成受控的 `revision-plan.json`
+- 必須人工確認 `approvalStatus`
+- 最後才依 approved 項目更新該輪藍圖、Todo、章節與記憶
+
+關鍵原則：
+- 不能直接把讀者回饋拿去改正文
+- 任何修訂都要先經過 `revision-plan.json`
+- 若回饋涉及「想讓某資訊更早出現」，預設只能補線索，不能直接提前正式揭露
+- 修訂一律先更新藍圖層，再更新章節層
+
+```bash
+# 第 1 輪：生成全書讀者回饋
+pwsh -File .\story-agent.feedback.ps1 1
+
+# 第 1 輪：生成修訂計畫 + 一致性風險分析
+pwsh -File .\story-agent.revision-plan.ps1 1
+
+# 手動編輯 storybook/revision-round-1/revision-plan.json
+# 將每個 item 的 approvalStatus 從 pending 改為 approved 或 rejected
+
+# 第 1 輪：執行 approved 修訂
+pwsh -File .\story-agent.revise.ps1 1
+
+# 第 2 輪：以上三步改成 round = 2
+pwsh -File .\story-agent.feedback.ps1 2
+pwsh -File .\story-agent.revision-plan.ps1 2
+pwsh -File .\story-agent.revise.ps1 2
+
+# 第 3 輪：以上三步改成 round = 3
+pwsh -File .\story-agent.feedback.ps1 3
+pwsh -File .\story-agent.revision-plan.ps1 3
+pwsh -File .\story-agent.revise.ps1 3
+```
+
+每輪來源規則：
+- round 1：讀取原始 `blueprint.json` / `chapter-todos.json` / `chapter-memory.json` / `storybook/chapters/`
+- round 2：讀取 `blueprint.round-1.json` / `chapter-todos.round-1.json` / `chapter-memory.round-1.json` / `storybook/revision-round-1/chapters/`
+- round 3：讀取第 2 輪輸出
+
+每輪主要產物：
+- `storybook/revision-round-N/reader-feedback.md`
+- `storybook/revision-round-N/revision-plan.json`
+- `storybook/revision-round-N/consistency-report.json`
+- `storybook/blueprint.round-N.json`
+- `storybook/chapter-todos.round-N.json`
+- `storybook/chapter-memory.round-N.json`
+- `storybook/revision-round-N/chapters/chapter-01~N.md`
+
+`story-agent.revise.ps1` 會拒絕下列情況：
+- `revision-plan.json` 尚有 `pending`
+- 沒有任何 `approved` 修訂項
+- 嘗試執行時找不到上一輪的來源藍圖 / Todo / 記憶 / 章節副本
 
 ---
 
@@ -124,4 +199,5 @@ pwsh -File .\story-agent.all.ps1
 ## 📝 License
 
 MIT
+
 

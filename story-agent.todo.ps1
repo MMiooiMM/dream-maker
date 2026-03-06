@@ -53,6 +53,7 @@ function Invoke-CodexStage {
       --skip-git-repo-check `
       --sandbox workspace-write `
       --model $Model `
+      -c 'model_reasoning_effort="high"' `
       --output-last-message $lastMessagePath `
       - 2>&1
 
@@ -68,7 +69,10 @@ function Invoke-CodexStage {
 
     $lastMessage = ""
     if (Test-Path -LiteralPath $lastMessagePath) {
-      $lastMessage = (Get-Content -Raw -Path $lastMessagePath).Trim()
+      $lastMessageRaw = Get-Content -Raw -Path $lastMessagePath -ErrorAction SilentlyContinue
+      if ($null -ne $lastMessageRaw) {
+        $lastMessage = $lastMessageRaw.Trim()
+      }
       Remove-Item -Path $lastMessagePath -Force -ErrorAction SilentlyContinue
     }
 
@@ -94,10 +98,10 @@ function Get-TodoPrompt {
 你是「DreamMaker 章節拆解 Agent」。
 
 請在工作目錄中直接操作檔案，為每一章輸出可執行寫作 Todo：
-1. 讀取藍圖：`$blueprintOutputPath`
+1. 讀取藍圖：``$blueprintOutputPath``
 2. 逐章拆解成具體任務（場景、對話、角色行為、情緒轉折、伏筆、章尾鉤子）
 3. 所有文字使用繁體中文，任務描述需可直接照著寫，不可空泛
-4. 請輸出為合法 JSON，並直接覆寫：`$chapterTodosPath`
+4. 請輸出為合法 JSON，並直接覆寫：``$chapterTodosPath``
 
 JSON 必要結構：
 {
