@@ -17,6 +17,7 @@ $storybookDirectory = Join-Path $resolvedWorkingDirectory "storybook"
 $storyConfigPath = Join-Path $storybookDirectory "story-config.json"
 $blueprintOutputPath = Join-Path $storybookDirectory "blueprint.json"
 $chapterTodosPath = Join-Path $storybookDirectory "chapter-todos.json"
+$draftChaptersDirectory = Join-Path $storybookDirectory "draft"
 $chaptersDirectory = Join-Path $storybookDirectory "chapters"
 $chapterMemoryPath = Join-Path $storybookDirectory "chapter-memory.json"
 
@@ -67,6 +68,12 @@ function Initialize-RoundOutputsFromSource {
   Copy-Item -LiteralPath $Context.SourceTodoPath -Destination $Context.ChapterTodosRoundPath -Force
   Copy-Item -LiteralPath $Context.SourceMemoryPath -Destination $Context.ChapterMemoryRoundPath -Force
   Copy-ChapterSet -SourceDirectory $Context.SourceChaptersDirectory -DestinationDirectory $Context.RevisionChaptersDirectory -ChapterCount $Context.ChapterCount
+}
+
+function Publish-LatestChapters {
+  param([Parameter(Mandatory = $true)][pscustomobject]$Context)
+
+  Copy-ChapterSet -SourceDirectory $Context.RevisionChaptersDirectory -DestinationDirectory $chaptersDirectory -ChapterCount $Context.ChapterCount
 }
 
 function Write-NoOpConsistencyReport {
@@ -190,6 +197,7 @@ try {
 
   if ($planSummary.ApprovedCount -eq 0) {
     Write-NoOpConsistencyReport -Context $context -PlanSummary $planSummary
+    Publish-LatestChapters -Context $context
     Write-AgentLog "revision round $Round 無 approved 項目，已沿用來源版本。"
     return
   }
@@ -206,6 +214,7 @@ try {
     Ensure-FileExists -Path $chapterPath -Hint "第 $i 章在 revision round $Round 後遺失。"
   }
 
+  Publish-LatestChapters -Context $context
   Write-AgentLog "revision round $Round 完成。"
 }
 catch {

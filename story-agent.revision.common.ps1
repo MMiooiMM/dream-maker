@@ -211,7 +211,7 @@ function Get-RevisionRoundContext {
   $sourceTodoPath = $chapterTodosPath
   $sourceMemoryPath = $chapterMemoryPath
   $sourceReaderMemoryPath = $null
-  $sourceChaptersDirectory = $chaptersDirectory
+  $sourceChaptersDirectory = $draftChaptersDirectory
 
   if ($Round -gt 1) {
     $previousRound = $Round - 1
@@ -261,3 +261,4 @@ function Copy-ChapterSet {
     Copy-Item -LiteralPath $sourcePath -Destination $destinationPath -Force
   }
 }
+

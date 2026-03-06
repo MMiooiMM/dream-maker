@@ -17,7 +17,7 @@ $storybookDirectory = Join-Path $resolvedWorkingDirectory "storybook"
 $storyConfigPath = Join-Path $storybookDirectory "story-config.json"
 $blueprintOutputPath = Join-Path $storybookDirectory "blueprint.json"
 $chapterTodosPath = Join-Path $storybookDirectory "chapter-todos.json"
-$chaptersDirectory = Join-Path $storybookDirectory "chapters"
+$draftChaptersDirectory = Join-Path $storybookDirectory "draft"
 $chapterMemoryPath = Join-Path $storybookDirectory "chapter-memory.json"
 
 $commonScriptPath = Join-Path $PSScriptRoot "story-agent.revision.common.ps1"
@@ -166,3 +166,4 @@ catch {
   Write-AgentLog "Fatal error: $($_.Exception.Message)"
   exit 1
 }
+

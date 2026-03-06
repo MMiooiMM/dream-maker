@@ -5,7 +5,8 @@ param(
   [string]$WorkingDirectory = $PSScriptRoot,
   [string]$CodexCli = $(if ($env:CODEX_CLI_PATH) { $env:CODEX_CLI_PATH } else { "codex" }),
   [string]$Model = $(if ($env:CODEX_STORY_MODEL) { $env:CODEX_STORY_MODEL } else { "gpt-5" }),
-  [int]$MaxRetries = 2
+  [int]$MaxRetries = 2,
+  [switch]$SkipExisting
 )
 
 Set-StrictMode -Version Latest
@@ -16,7 +17,7 @@ $storybookDirectory = Join-Path $resolvedWorkingDirectory "storybook"
 $storyConfigPath = Join-Path $storybookDirectory "story-config.json"
 $blueprintOutputPath = Join-Path $storybookDirectory "blueprint.json"
 $chapterTodosPath = Join-Path $storybookDirectory "chapter-todos.json"
-$chaptersDirectory = Join-Path $storybookDirectory "chapters"
+$draftChaptersDirectory = Join-Path $storybookDirectory "draft"
 $chapterMemoryPath = Join-Path $storybookDirectory "chapter-memory.json"
 
 function Write-AgentLog {
@@ -217,7 +218,7 @@ function Assert-ChapterMemoryUpdated {
 
 function Get-ChapterPrompt {
   param([Parameter(Mandatory = $true)][int]$ChapterIndex)
-  $chapterOutputPath = Join-Path $chaptersDirectory ("chapter-{0:D2}.md" -f $ChapterIndex)
+  $chapterOutputPath = Join-Path $draftChaptersDirectory ("chapter-{0:D2}.md" -f $ChapterIndex)
 
   @"
 你是「DreamMaker 小說正文 Agent」，擅長現代言情與娛樂圈題材。
@@ -273,14 +274,18 @@ function Invoke-ChapterWorkflow {
 
   Write-AgentLog "開始執行 chapter $ChapterIndex workflow..."
   Ensure-Directory -Path $storybookDirectory
-  Ensure-Directory -Path $chaptersDirectory
+  Ensure-Directory -Path $draftChaptersDirectory
   Ensure-FileExists -Path $blueprintOutputPath -Hint "請先執行 blueprint。"
   Ensure-FileExists -Path $chapterTodosPath -Hint "請先執行 todo。"
   $memorySnapshotBefore = Get-ChapterMemorySnapshot -Path $chapterMemoryPath
+  $chapterOutputPath = Join-Path $draftChaptersDirectory ("chapter-{0:D2}.md" -f $ChapterIndex)
+
+  if ($SkipExisting -and (Test-Path -LiteralPath $chapterOutputPath) -and $memorySnapshotBefore.ChapterNumbers -contains $ChapterIndex) {
+    Write-AgentLog "chapter $ChapterIndex 已存在且 chapter-memory.json 已登錄，resume 模式略過。"
+    return
+  }
 
   Invoke-CodexStage -Stage ("chapter-{0:D2}" -f $ChapterIndex) -Prompt (Get-ChapterPrompt -ChapterIndex $ChapterIndex)
-
-  $chapterOutputPath = Join-Path $chaptersDirectory ("chapter-{0:D2}.md" -f $ChapterIndex)
   Ensure-FileExists -Path $chapterOutputPath -Hint "Codex 未產出章節 Markdown，請檢查上方 log。"
   Ensure-FileExists -Path $chapterMemoryPath -Hint "Codex 未更新 chapter-memory.json，請檢查上方 log。"
   Assert-ChapterMemoryUpdated -ChapterIndex $ChapterIndex -BeforeSnapshot $memorySnapshotBefore
@@ -316,3 +321,5 @@ catch {
   Write-AgentLog "Fatal error: $($_.Exception.Message)"
   exit 1
 }
+
+
