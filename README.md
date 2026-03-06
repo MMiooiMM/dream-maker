@@ -20,10 +20,10 @@ DreamMaker/
 ├── story-agent.blueprint.ps1      # 生成 storybook/blueprint.json
 ├── story-agent.todo.ps1           # 生成 storybook/chapter-todos.json
 ├── story-agent.chapter.ps1        # 生成單章或全部章節正文 + chapter-memory.json
-├── story-agent.all.ps1            # 依序呼叫 blueprint/todo/chapter 三支腳本
+├── story-agent.all.ps1            # 依序呼叫生成 + 3 輪自動讀者回饋修訂流程
 ├── story-agent.feedback.ps1       # 生成讀者回饋（revision-round-N/reader-feedback.md）
-├── story-agent.revision-plan.ps1  # 生成修訂計畫 + 一致性風險分析
-├── story-agent.revise.ps1         # 依 approved 修訂項更新 round-N 藍圖 / Todo / 章節 / 記憶
+├── story-agent.revision-plan.ps1  # AI 自主產生修訂計畫 + 一致性風險分析
+├── story-agent.revise.ps1         # 依 AI 核准修訂項更新 round-N 藍圖 / Todo / 章節 / 記憶
 ├── story-agent.revision.common.ps1 # 修訂流程共用函式
 ├── shared/story-config/           # 前後端共用資料（JSON 格式）
 │   ├── blocks.json                # 事件區塊定義（30+ 個）
@@ -37,6 +37,7 @@ DreamMaker/
 │   └── abo-world.md               # ABO 世界觀說明
 └── storybook/                     # 創作工作目錄（執行 Agent 後的輸出）
     ├── story-config.json          # 從 Web 匯出的故事設定
+    ├── reader-profiles.json      # 固定五名讀者設定（建立後持續沿用）
     ├── blueprint.json             # AI 產出的章節寫作藍圖
     ├── chapter-todos.json         # AI 產出的各章 Todo List
     ├── chapter-memory.json        # AI 維護的跨章記憶（自動更新）
@@ -45,7 +46,8 @@ DreamMaker/
     ├── chapter-memory.round-1~3.json
     ├── revision-round-1~3/
     │   ├── reader-feedback.md     # 該輪全書讀者回饋
-    │   ├── revision-plan.json     # 該輪受控修訂計畫（需人工確認 approvalStatus）
+    │   ├── reader-memory.json     # 該輪五名讀者各自的閱讀記憶
+    │   ├── revision-plan.json     # 該輪 AI 自主核准 / 拒絕的修訂計畫
     │   ├── consistency-report.json # 修訂前/後一致性檢查
     │   └── chapters/              # 該輪修訂後的完整章節副本
     └── chapters/
@@ -69,11 +71,11 @@ DreamMaker/
 [4] storybook/chapter-todos.json（各章細部 Todo）
        ↓ pwsh -File .\story-agent.chapter.ps1 all
 [5] storybook/chapters/chapter-01~N.md（完整小說；N 依 chapterCount，預設 12）
-       ↓（可選）三輪讀者回饋修訂流程
-[6] storybook/revision-round-N/reader-feedback.md（全書讀者回饋）
+       ↓ 內建三輪讀者回饋自動修訂流程（`story-agent.all.ps1` 會自動執行）
+[6] storybook/revision-round-N/reader-feedback.md + reader-memory.json（全書讀者回饋 + 五名讀者個別記憶）
        ↓ pwsh -File .\story-agent.revision-plan.ps1 N
-[7] storybook/revision-round-N/revision-plan.json（待人工確認）
-       ↓ 手動將 approvalStatus 設為 approved / rejected
+[7] storybook/revision-round-N/revision-plan.json（AI 自主核准 / 拒絕）
+       ↓ pwsh -File .\story-agent.revise.ps1 N
 [8] storybook/blueprint.round-N.json + chapter-todos.round-N.json + revision-round-N/chapters/
 ```
 
@@ -113,20 +115,21 @@ pwsh -File .\story-agent.chapter.ps1 1
 # 批次生成全部章節（依 storybook/story-config.json 的 chapterCount，未設定時預設 12 章）
 pwsh -File .\story-agent.chapter.ps1 all
 
-# 一次跑完整流程（blueprint -> todo -> chapter all）
+# 一次跑完整流程（blueprint -> todo -> chapter all -> round 1~3 feedback/plan/revise）
 pwsh -File .\story-agent.all.ps1
 ```
-### Step 6-8 — 三輪讀者回饋修訂流程（半自動）
+### Step 6-8 — 三輪讀者回饋修訂流程（全自動）
 
-這條流程是在完整故事生成後使用，固定最多做 3 輪。每一輪都會：
-- 先全書重看，生成 `reader-feedback.md`
+這條流程已整合進 `story-agent.all.ps1`，單跑 `all` 就會在故事生成後自動完成最多 3 輪修訂。若要拆開執行，也可以逐輪單獨跑。每一輪都會：
+- 先全書重看，生成 `reader-feedback.md` 與 `reader-memory.json`
 - 再把自然語言回饋轉成受控的 `revision-plan.json`
-- 必須人工確認 `approvalStatus`
-- 最後才依 approved 項目更新該輪藍圖、Todo、章節與記憶
+- 由 AI 自主判定每個修訂項是 `approved` 或 `rejected`
+- 最後依 AI 核准的項目更新該輪藍圖、Todo、章節與記憶
 
 關鍵原則：
 - 不能直接把讀者回饋拿去改正文
-- 任何修訂都要先經過 `revision-plan.json`
+- 任何修訂都要先經過 `revision-plan.json`，但不需要人工批准
+- 五名讀者的人設固定在 `reader-profiles.json`，每輪會延續各自上一輪的閱讀記憶，不重新洗牌
 - 若回饋涉及「想讓某資訊更早出現」，預設只能補線索，不能直接提前正式揭露
 - 修訂一律先更新藍圖層，再更新章節層
 
@@ -137,10 +140,10 @@ pwsh -File .\story-agent.feedback.ps1 1
 # 第 1 輪：生成修訂計畫 + 一致性風險分析
 pwsh -File .\story-agent.revision-plan.ps1 1
 
-# 手動編輯 storybook/revision-round-1/revision-plan.json
-# 將每個 item 的 approvalStatus 從 pending 改為 approved 或 rejected
+# 第 1 輪：修訂計畫已由 AI 自主判定 approvalStatus
+# 可直接執行 revise，不需要人工介入
 
-# 第 1 輪：執行 approved 修訂
+# 第 1 輪：執行 AI 核准修訂
 pwsh -File .\story-agent.revise.ps1 1
 
 # 第 2 輪：以上三步改成 round = 2
@@ -155,12 +158,14 @@ pwsh -File .\story-agent.revise.ps1 3
 ```
 
 每輪來源規則：
-- round 1：讀取原始 `blueprint.json` / `chapter-todos.json` / `chapter-memory.json` / `storybook/chapters/`
-- round 2：讀取 `blueprint.round-1.json` / `chapter-todos.round-1.json` / `chapter-memory.round-1.json` / `storybook/revision-round-1/chapters/`
+- round 1：讀取原始 `blueprint.json` / `chapter-todos.json` / `chapter-memory.json` / `storybook/chapters/`，讀者初始設定來自 `reader-profiles.json`
+- round 2：讀取 `blueprint.round-1.json` / `chapter-todos.round-1.json` / `chapter-memory.round-1.json` / `storybook/revision-round-1/chapters/`，並延續 `storybook/revision-round-1/reader-memory.json`
 - round 3：讀取第 2 輪輸出
 
 每輪主要產物：
+- `storybook/reader-profiles.json`
 - `storybook/revision-round-N/reader-feedback.md`
+- `storybook/revision-round-N/reader-memory.json`
 - `storybook/revision-round-N/revision-plan.json`
 - `storybook/revision-round-N/consistency-report.json`
 - `storybook/blueprint.round-N.json`
@@ -168,9 +173,9 @@ pwsh -File .\story-agent.revise.ps1 3
 - `storybook/chapter-memory.round-N.json`
 - `storybook/revision-round-N/chapters/chapter-01~N.md`
 
-`story-agent.revise.ps1` 會拒絕下列情況：
-- `revision-plan.json` 尚有 `pending`
-- 沒有任何 `approved` 修訂項
+`story-agent.revise.ps1` 會拒絕或自動降級處理下列情況：
+- `revision-plan.json` 出現 `pending`（自動流程不允許）
+- 若沒有任何 `approved` 修訂項，會直接沿用上一版本並產生 no-op consistency report
 - 嘗試執行時找不到上一輪的來源藍圖 / Todo / 記憶 / 章節副本
 
 ---

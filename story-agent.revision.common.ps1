@@ -129,6 +129,65 @@ function Get-ChapterFilePath {
   return Join-Path $Directory ("chapter-{0:D2}.md" -f $ChapterIndex)
 }
 
+function Get-DefaultReaderProfiles {
+  return [ordered]@{
+    version = 1
+    readers = @(
+      [ordered]@{
+        id = "A"
+        displayName = "A"
+        age = 22
+        archetype = "嗑 CP 型"
+        focus = @("chemistry", "名場面", "情緒張力")
+        summary = "22 歲，嗑 CP 型，重 chemistry、名場面、情緒張力。"
+      },
+      [ordered]@{
+        id = "B"
+        displayName = "B"
+        age = 24
+        archetype = "娛樂圈題材敏感型"
+        focus = @("職場真實感", "輿論線", "節目運作細節")
+        summary = "24 歲，娛樂圈題材敏感，重職場真實感、輿論線、節目運作細節。"
+      },
+      [ordered]@{
+        id = "C"
+        displayName = "C"
+        age = 26
+        archetype = "文字描寫控"
+        focus = @("意象", "節奏", "伏筆回收", "句子質感")
+        summary = "26 歲，文字描寫控，重意象、節奏、伏筆回收、句子質感。"
+      },
+      [ordered]@{
+        id = "D"
+        displayName = "D"
+        age = 28
+        archetype = "情緒代入型"
+        focus = @("角色是否讓人心疼", "誤會是否成立", "追妻是否夠痛")
+        summary = "28 歲，情緒代入型，重角色是否讓人心疼、誤會是否成立、追妻是否夠痛。"
+      },
+      [ordered]@{
+        id = "E"
+        displayName = "E"
+        age = 30
+        archetype = "結構分析型"
+        focus = @("章節功能", "高潮配置", "前後呼應", "收尾完整度")
+        summary = "30 歲，結構分析型，重章節功能、高潮配置、前後呼應與收尾完整度。"
+      }
+    )
+  }
+}
+
+function Ensure-ReaderProfilesFile {
+  param([Parameter(Mandatory = $true)][string]$Path)
+
+  if (Test-Path -LiteralPath $Path) {
+    return
+  }
+
+  $defaultProfiles = Get-DefaultReaderProfiles | ConvertTo-Json -Depth 10
+  Set-Content -LiteralPath $Path -Value $defaultProfiles -Encoding UTF8
+}
+
 function Get-RevisionRoundContext {
   param([Parameter(Mandatory = $true)][int]$Round)
 
@@ -136,9 +195,11 @@ function Get-RevisionRoundContext {
     throw "revision round 僅支援 1-3。"
   }
 
+  $readerProfilesPath = Join-Path $storybookDirectory "reader-profiles.json"
   $roundDirectory = Join-Path $storybookDirectory ("revision-round-{0}" -f $Round)
   $revisionChaptersDirectory = Join-Path $roundDirectory "chapters"
   $readerFeedbackPath = Join-Path $roundDirectory "reader-feedback.md"
+  $readerMemoryPath = Join-Path $roundDirectory "reader-memory.json"
   $revisionPlanPath = Join-Path $roundDirectory "revision-plan.json"
   $consistencyReportPath = Join-Path $roundDirectory "consistency-report.json"
   $blueprintRoundPath = Join-Path $storybookDirectory ("blueprint.round-{0}.json" -f $Round)
@@ -149,6 +210,7 @@ function Get-RevisionRoundContext {
   $sourceBlueprintPath = $blueprintOutputPath
   $sourceTodoPath = $chapterTodosPath
   $sourceMemoryPath = $chapterMemoryPath
+  $sourceReaderMemoryPath = $null
   $sourceChaptersDirectory = $chaptersDirectory
 
   if ($Round -gt 1) {
@@ -157,14 +219,17 @@ function Get-RevisionRoundContext {
     $sourceBlueprintPath = Join-Path $storybookDirectory ("blueprint.round-{0}.json" -f $previousRound)
     $sourceTodoPath = Join-Path $storybookDirectory ("chapter-todos.round-{0}.json" -f $previousRound)
     $sourceMemoryPath = Join-Path $storybookDirectory ("chapter-memory.round-{0}.json" -f $previousRound)
+    $sourceReaderMemoryPath = Join-Path (Join-Path $storybookDirectory ("revision-round-{0}" -f $previousRound)) "reader-memory.json"
     $sourceChaptersDirectory = Join-Path (Join-Path $storybookDirectory ("revision-round-{0}" -f $previousRound)) "chapters"
   }
 
   return [pscustomobject]@{
     Round = $Round
+    ReaderProfilesPath = $readerProfilesPath
     RoundDirectory = $roundDirectory
     RevisionChaptersDirectory = $revisionChaptersDirectory
     ReaderFeedbackPath = $readerFeedbackPath
+    ReaderMemoryPath = $readerMemoryPath
     RevisionPlanPath = $revisionPlanPath
     ConsistencyReportPath = $consistencyReportPath
     BlueprintRoundPath = $blueprintRoundPath
@@ -174,6 +239,7 @@ function Get-RevisionRoundContext {
     SourceBlueprintPath = $sourceBlueprintPath
     SourceTodoPath = $sourceTodoPath
     SourceMemoryPath = $sourceMemoryPath
+    SourceReaderMemoryPath = $sourceReaderMemoryPath
     SourceChaptersDirectory = $sourceChaptersDirectory
     ChapterCount = (Get-ConfiguredChapterCount)
   }

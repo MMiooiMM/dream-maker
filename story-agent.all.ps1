@@ -13,6 +13,9 @@ $resolvedWorkingDirectory = (Resolve-Path -LiteralPath $WorkingDirectory).Path
 $blueprintScript = Join-Path $PSScriptRoot "story-agent.blueprint.ps1"
 $todoScript = Join-Path $PSScriptRoot "story-agent.todo.ps1"
 $chapterScript = Join-Path $PSScriptRoot "story-agent.chapter.ps1"
+$feedbackScript = Join-Path $PSScriptRoot "story-agent.feedback.ps1"
+$revisionPlanScript = Join-Path $PSScriptRoot "story-agent.revision-plan.ps1"
+$reviseScript = Join-Path $PSScriptRoot "story-agent.revise.ps1"
 
 function Write-AgentLog {
   param([Parameter(Mandatory = $true)][string]$Message)
@@ -50,6 +53,9 @@ try {
   Ensure-FileExists -Path $blueprintScript -Hint "請確認 story-agent.blueprint.ps1 存在。"
   Ensure-FileExists -Path $todoScript -Hint "請確認 story-agent.todo.ps1 存在。"
   Ensure-FileExists -Path $chapterScript -Hint "請確認 story-agent.chapter.ps1 存在。"
+  Ensure-FileExists -Path $feedbackScript -Hint "請確認 story-agent.feedback.ps1 存在。"
+  Ensure-FileExists -Path $revisionPlanScript -Hint "請確認 story-agent.revision-plan.ps1 存在。"
+  Ensure-FileExists -Path $reviseScript -Hint "請確認 story-agent.revise.ps1 存在。"
 
   $commonArgs = @(
     "-WorkingDirectory", $resolvedWorkingDirectory,
@@ -62,7 +68,13 @@ try {
   Invoke-AgentScript -ScriptPath $todoScript -Name "todo" -Arguments $commonArgs
   Invoke-AgentScript -ScriptPath $chapterScript -Name "chapter all" -Arguments (@("all") + $commonArgs)
 
-  Write-AgentLog "完整故事生成流程完成。"
+  foreach ($round in 1..3) {
+    Invoke-AgentScript -ScriptPath $feedbackScript -Name ("feedback round {0}" -f $round) -Arguments (@("$round") + $commonArgs)
+    Invoke-AgentScript -ScriptPath $revisionPlanScript -Name ("revision plan round {0}" -f $round) -Arguments (@("$round") + $commonArgs)
+    Invoke-AgentScript -ScriptPath $reviseScript -Name ("revise round {0}" -f $round) -Arguments (@("$round") + $commonArgs)
+  }
+
+  Write-AgentLog "完整故事生成與三輪自動修訂流程完成。"
 }
 catch {
   Write-AgentLog "Fatal error: $($_.Exception.Message)"

@@ -35,6 +35,7 @@ function Get-RevisionPlanPrompt {
 請在工作目錄中直接操作檔案，為第 $($Context.Round) 輪修訂建立受控修訂計畫，並遵守以下規則：
 1. 讀取：
    - 讀者回饋：``$($Context.ReaderFeedbackPath)``
+   - 讀者記憶：``$($Context.ReaderMemoryPath)``
    - 來源藍圖：``$($Context.SourceBlueprintPath)``
    - 來源 Todo：``$($Context.SourceTodoPath)``
    - 來源記憶：``$($Context.SourceMemoryPath)``
@@ -42,6 +43,7 @@ function Get-RevisionPlanPrompt {
 2. 將自然語言回饋拆解成可執行但受控的修訂項，寫入：``$($Context.RevisionPlanPath)``
 3. 同時完成跨章影響分析，寫入：``$($Context.ConsistencyReportPath)``
 4. 所有文字使用繁體中文；JSON 必須合法。
+5. 不需要人工審核；你必須自行為每個修訂項決定 approvalStatus = approved 或 rejected，並給出理由。
 
 revision-plan.json 必要結構：
 {
@@ -59,7 +61,8 @@ revision-plan.json 必要結構：
       "allowedAdjustment": "僅允許補線索/補動機/補過渡等可做範圍",
       "impactLevel": "local|adjacent|global",
       "requiresBlueprintUpdate": true,
-      "approvalStatus": "pending"
+      "approvalStatus": "approved|rejected",
+      "approvalReason": "AI 自主判定核准或拒絕的理由"
     }
   ]
 }
@@ -78,6 +81,11 @@ revision-plan.json 必要結構：
   - 提前讓主角確認身分
   - 提前讓證據完成閉環
 
+approvalStatus 自主判定原則：
+- approved：能在不破壞既有事件鏈、揭露時機、角色知情邊界下落地
+- rejected：若需求本質上需要改動核心事件發生章節、正式揭露章節、主角色知情順序，或會使前後章矛盾
+- 若可局部滿足回饋，必須改寫 allowedAdjustment，把需求收斂到安全範圍後再 approved，而不是直接照原句執行
+
 consistency-report.json 必要結構：
 {
   "round": $($Context.Round),
@@ -88,6 +96,7 @@ consistency-report.json 必要結構：
       "feedbackId": "R$($Context.Round)-001",
       "requestedChange": "...",
       "impactedChapters": [1, 2],
+      "proposedStatus": "approved|rejected",
       "checkResults": {
         "eventTiming": "pass|warn|fail",
         "revealTiming": "pass|warn|fail",
@@ -100,17 +109,18 @@ consistency-report.json 必要結構：
     }
   ],
   "globalRisks": ["全輪次的重要風險"],
-  "notes": ["人工確認時應注意的點"]
+  "notes": ["AI 自主審核結論"]
 }
 
 額外要求：
-- revision-plan.json 中所有 approvalStatus 一律先寫 pending，不能自行改 approved/rejected。
+- 不得輸出 pending。
 - 必須把含糊建議拆成精準限制，尤其是揭露時機、真相線、角色知情邊界。
-- 若某建議與主事件鏈衝突，也要保留在 plan 中，但 allowedAdjustment 必須明確收斂，並在 consistency-report.json 中標為風險。
+- 若某建議與主事件鏈衝突，也要保留在 plan 中，但 approvalStatus 應為 rejected 或改寫 allowedAdjustment 後 approved。
+- 請明確區分「正式揭露」與「僅補線索」。
 
 完成後請只回覆：
 - 「修訂計畫產生完成」
-- 一段 3 行內摘要（輪次、待審核項目數、最高風險）
+- 一段 3 行內摘要（輪次、approved/rejected 數量、最高風險）
 "@
 }
 
@@ -124,6 +134,7 @@ try {
   Write-AgentLog "開始執行 revision planning round $Round ..."
   Ensure-Directory -Path $context.RoundDirectory
   Ensure-FileExists -Path $context.ReaderFeedbackPath -Hint "請先執行 story-agent.feedback.ps1。"
+  Ensure-FileExists -Path $context.ReaderMemoryPath -Hint "請先執行 story-agent.feedback.ps1，並確認 reader-memory.json 已產出。"
   Ensure-FileExists -Path $context.SourceBlueprintPath -Hint "請確認來源藍圖存在。"
   Ensure-FileExists -Path $context.SourceTodoPath -Hint "請確認來源 Todo 存在。"
   Ensure-FileExists -Path $context.SourceMemoryPath -Hint "請確認來源記憶存在。"
