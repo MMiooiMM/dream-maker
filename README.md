@@ -5,7 +5,8 @@
 DreamMaker 是一套「**設定器 + 生成器**」的完整創作系統：
 
 - **Web 設定器**（根目錄前端）— 像遊戲一樣，透過選項式操作打造故事章節配置（含配角身分與初始關係設定）
-- **PowerShell 生成 Agent**（`story-agent.*.ps1`）— 讀取設定，透過 Codex CLI 依序生成寫作藍圖、章節 Todo、完整小說章節
+- **Claude Code 一鍵生成**（`.claude/skills/generate-story/`）— 在 Claude Code session 中輸入 `/generate-story`，讀取 `story-config.json` 後一次跑完藍圖、章節 Todo、所有章節、三輪讀者回饋修訂
+- **PowerShell 生成 Agent（legacy）**（`story-agent.*.ps1`）— 透過 Codex CLI 串接的舊流程，仍可使用，但不再是建議路徑
 
 ---
 
@@ -17,15 +18,16 @@ DreamMaker/
 ├── public/                        # 前端靜態資源
 ├── package.json                   # 前端指令（npm run dev / build / lint）
 ├── vite.config.ts                 # Vite 設定
-├── story-agent.blueprint.ps1      # 生成 storybook/blueprint.json
-├── story-agent.todo.ps1           # 生成 storybook/chapter-todos.json
-├── story-agent.chapter.ps1        # 生成單章或全部章節正文 + chapter-memory.json
-├── story-agent.all.ps1            # 依序呼叫生成 + 3 輪自動讀者回饋修訂流程
-├── story-agent.feedback.ps1       # 生成讀者回饋（revision-round-N/reader-feedback.md）
-├── story-agent.revision-plan.ps1  # AI 自主產生修訂計畫 + 一致性風險分析
-├── story-agent.revise.ps1         # 依 AI 核准修訂項更新 round-N 藍圖 / Todo / 章節 / 記憶
-├── story-agent.resume.ps1         # 從中斷點續跑，略過已完成輸出
-├── story-agent.revision.common.ps1 # 修訂流程共用函式
+├── .claude/skills/generate-story/ # Claude Code 一鍵生成 skill（建議流程）
+├── story-agent.blueprint.ps1      # [legacy] 生成 storybook/blueprint.json
+├── story-agent.todo.ps1           # [legacy] 生成 storybook/chapter-todos.json
+├── story-agent.chapter.ps1        # [legacy] 生成單章或全部章節正文 + chapter-memory.json
+├── story-agent.all.ps1            # [legacy] 依序呼叫生成 + 3 輪自動讀者回饋修訂流程
+├── story-agent.feedback.ps1       # [legacy] 生成讀者回饋（revision-round-N/reader-feedback.md）
+├── story-agent.revision-plan.ps1  # [legacy] AI 自主產生修訂計畫 + 一致性風險分析
+├── story-agent.revise.ps1         # [legacy] 依 AI 核准修訂項更新 round-N 藍圖 / Todo / 章節 / 記憶
+├── story-agent.resume.ps1         # [legacy] 從中斷點續跑，略過已完成輸出
+├── story-agent.revision.common.ps1 # [legacy] 修訂流程共用函式
 ├── shared/story-config/           # 前後端共用資料（JSON 格式）
 │   ├── blocks.json                # 事件區塊定義（30+ 個）
 │   ├── options.json               # 所有下拉選項（世界觀、角色、基調等）
@@ -64,24 +66,20 @@ DreamMaker/
 
 ---
 
-## 🔄 完整工作流程
+## 🔄 完整工作流程（建議：Claude Code 一鍵生成）
 
 ```
 [1] Web 設定器：打開瀏覽器，視覺化設定故事
-       ↓ 匯出 JSON
-[2] storybook/story-config.json
-       ↓ pwsh -File .\story-agent.blueprint.ps1
-[3] storybook/blueprint.json（章節寫作藍圖）
-       ↓ pwsh -File .\story-agent.todo.ps1
-[4] storybook/chapter-todos.json（各章細部 Todo）
-       ↓ pwsh -File .\story-agent.chapter.ps1 all
-[5] storybook/draft/chapter-01~N.md（第一次生成的未審查初稿；N 依 chapterCount，預設 12）
-       ↓ 內建三輪讀者回饋自動修訂流程（`story-agent.all.ps1` 會自動執行）
-[6] storybook/revision-round-N/reader-feedback.md + reader-memory.json（全書讀者回饋 + 五名讀者個別記憶）
-       ↓ pwsh -File .\story-agent.revision-plan.ps1 N
-[7] storybook/revision-round-N/revision-plan.json（AI 自主核准 / 拒絕）
-       ↓ pwsh -File .\story-agent.revise.ps1 N
-[8] storybook/chapters/chapter-01~N.md（目前最新修訂版） + storybook/blueprint.round-N.json + chapter-todos.round-N.json + revision-round-N/chapters/
+       ↓ 匯出 JSON（下載 story-config.json）
+[2] 在 Claude Code session 把 story-config.json 透過 attachment 上傳
+       ↓ 輸入 /generate-story
+[3] Claude 依序產出（全程單一 session、不需呼叫 codex 或 pwsh）：
+    - storybook/blueprint.json
+    - storybook/chapter-todos.json
+    - storybook/draft/chapter-01~N.md（初稿）
+    - storybook/revision-round-1~3/（讀者回饋 + 修訂計畫 + 該輪修訂版章節）
+    - storybook/blueprint.round-1~3.json / chapter-todos.round-1~3.json / chapter-memory.round-1~3.json
+    - storybook/chapters/chapter-01~N.md（目前最新修訂版，平常閱讀讀這裡）
 ```
 
 ### Step 1 — Web 設定器（根目錄）
@@ -92,8 +90,31 @@ npm run dev
 # 開啟 http://localhost:5173
 ```
 
-完成設定後，點擊「匯出」→「JSON」，將 `story-config.json` 下載至 `storybook/` 目錄。
+完成設定後，點擊「匯出」→「JSON」即可下載 `story-config.json`。
 「⚡ 一鍵生成配置」會以相遇型開場事件錨定第一章，並採較低鉤子密度策略（不強制每章都放章尾鉤子）。
+
+### Step 2 — 在 Claude Code 內 `/generate-story`
+
+1. 開啟 Claude Code 並進入 DreamMaker 專案資料夾。
+2. 在訊息框透過 attachment 上傳剛才匯出的 `story-config.json`（也可以事先放到 `storybook/story-config.json`）。
+3. 輸入 `/generate-story`，等 Claude 跑完整套流程。
+
+Claude 會：
+- 把附件複製到 `storybook/story-config.json`
+- 依序寫出藍圖、Todo、所有章節、三輪修訂的所有檔案
+- 中途若被中斷，下次重新呼叫 `/generate-story` 會自動跳過已完成的階段
+
+閱讀規則：
+- `storybook/draft/`：第一次生成的未審查初稿
+- `storybook/chapters/`：目前最新修訂版，平常直接讀這裡
+
+> 三輪讀者回饋修訂流程的設計細節（讀者人設、修訂保護欄、`approvalStatus` 規則等）寫在 `.claude/skills/generate-story/SKILL.md`。
+
+---
+
+## 🧓 Legacy：PowerShell + Codex CLI 流程
+
+舊流程仍可使用，但不再是建議路徑；新需求請優先走 `/generate-story`。
 
 ### Step 2-5 — PowerShell Story Agent
 
@@ -210,8 +231,9 @@ pwsh -File .\story-agent.revise.ps1 3
 | 狀態管理 | Zustand |
 | 圖表 | Recharts |
 | 本地儲存 | IndexedDB (Dexie.js) |
-| CLI 生成器 | PowerShell |
-| AI 模型 | GPT-5（via Codex CLI） |
+| 一鍵生成 | Claude Code skill（`.claude/skills/generate-story/`） |
+| CLI 生成器（legacy） | PowerShell + Codex CLI |
+| AI 模型 | Claude（建議流程）/ GPT-5（legacy via Codex CLI） |
 
 ---
 
